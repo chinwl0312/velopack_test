@@ -1,0 +1,43 @@
+name: Publish
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  publish:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Parse version (v1.0.0 → 1.0.0.0)
+        id: ver
+        run: |
+          $tag = '${{ github.ref_name }}'.TrimStart('v')
+          echo "num=$tag.0" >> $env:GITHUB_OUTPUT
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Publish ClickOnce
+        run: |
+          msbuild MyApp.csproj `
+            /t:publish `
+            /p:Configuration=Release `
+            /p:PublishProfile=ClickOnce `
+            /p:ApplicationVersion=${{ steps.ver.outputs.num }} `
+            /p:Version=${{ steps.ver.outputs.num }}
+
+      - name: Deploy to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./publish
+          keep_files: false
